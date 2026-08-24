@@ -1,5 +1,6 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
     <ErrorBoundary>
       <ThemeProvider>
         <App />
+        <SpeedInsights />
       </ThemeProvider>
     </ErrorBoundary>
   </StrictMode>,
