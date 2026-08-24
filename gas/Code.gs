@@ -217,26 +217,15 @@ function doPost(e) {
  */
 function doOptions(e) {
   return ContentService.createTextOutput('')
-    .setMimeType(ContentService.MimeType.JSON)
-    .setHeaders({
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      'Access-Control-Max-Age': '86400'
-    });
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
- * Utilitas Response JSON dengan Header CORS Terbuka
+ * Utilitas Response JSON
  */
 function jsonResponse(data) {
   return ContentService.createTextOutput(JSON.stringify(data))
-    .setMimeType(ContentService.MimeType.JSON)
-    .setHeaders({
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-    });
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
@@ -276,7 +265,7 @@ function ensureDatabaseStructure() {
         'TotalAmount', 'PaymentMethod', 'PaymentChannelID', 'PaymentChannelName', 'PaymentStatus', 
         'Doa', 'CreatedAt', 'PaidAt', 'PaymentDetailsJson'
       ]);
-    sheet.getRange(1, 1, 1, 18).setFontWeight('bold').setBackground('#0f766e').setFontColor('#ffffff');
+    sheet.getRange(1, 1, 1, 19).setFontWeight('bold').setBackground('#0f766e').setFontColor('#ffffff');
   }
 
   // 4. Disbursements Sheet
