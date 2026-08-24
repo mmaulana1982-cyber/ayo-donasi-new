@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { supabaseAdmin } from '../lib/supabase.ts';
+import { getSupabaseAdmin } from '../lib/supabase.ts';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -24,7 +24,7 @@ export const requireAuth = async (
 
   const token = authHeader.split('Bearer ')[1];
   try {
-    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+    const { data: { user }, error } = await getSupabaseAdmin.auth.getUser(token);
     if (error || !user) {
       return res.status(401).json({ error: 'Unauthorized: Invalid or expired token' });
     }
@@ -53,7 +53,7 @@ export const optionalAuth = async (
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split('Bearer ')[1];
     try {
-      const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+      const { data: { user }, error } = await getSupabaseAdmin.auth.getUser(token);
       if (!error && user) {
         const metadata = user.user_metadata || {};
         req.user = {

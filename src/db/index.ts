@@ -1,3 +1,3 @@
-import { supabaseAdmin } from '../lib/supabase.ts';
+import { getSupabaseAdmin } from '../lib/supabase.ts';
 
-export { supabaseAdmin };
+export { getSupabaseAdmin };

@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '../lib/supabase.ts';
+import { getSupabaseAdmin } from '../lib/supabase.ts';
 import {
   INITIAL_CAMPAIGNS,
   INITIAL_DISBURSEMENTS,
@@ -12,14 +12,14 @@ import type { Campaign, Donation, Disbursement, DonorPrayer, AppSettings, User }
 // ----------------------------------------------------
 export async function getOrCreateUser(uid: string, email: string, displayName?: string, photoUrl?: string): Promise<User> {
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from('users')
       .select('*')
       .eq('uid', uid)
       .single();
 
     if (error || !data) {
-      const { data: newUser, error: insertError } = await supabaseAdmin
+      const { data: newUser, error: insertError } = await getSupabaseAdmin()
         .from('users')
         .insert({
           uid,
@@ -37,7 +37,7 @@ export async function getOrCreateUser(uid: string, email: string, displayName?: 
       return mapUser(newUser);
     }
 
-    const { data: updatedUser, error: updateError } = await supabaseAdmin
+    const { data: updatedUser, error: updateError } = await getSupabaseAdmin()
       .from('users')
       .update({
         email,
@@ -77,7 +77,7 @@ function mapUser(row: Record<string, any>): User {
 // ----------------------------------------------------
 export async function getCampaignsFromDb(): Promise<Campaign[]> {
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from('campaigns')
       .select('*')
       .order('created_at', { ascending: false });
@@ -139,7 +139,7 @@ export async function upsertCampaignInDb(campaign: Campaign) {
       updated_at: new Date().toISOString(),
     };
 
-    const { error } = await supabaseAdmin
+    const { error } = await getSupabaseAdmin()
       .from('campaigns')
       .upsert(payload, { onConflict: 'id' });
 
@@ -154,7 +154,7 @@ export async function upsertCampaignInDb(campaign: Campaign) {
 
 export async function deleteCampaignInDb(id: string) {
   try {
-    const { error } = await supabaseAdmin.from('campaigns').delete().eq('id', id);
+    const { error } = await getSupabaseAdmin().from('campaigns').delete().eq('id', id);
     if (error) {
       throw new Error(error.message);
     }
@@ -169,7 +169,7 @@ export async function deleteCampaignInDb(id: string) {
 // ----------------------------------------------------
 export async function getDonationsFromDb(): Promise<Donation[]> {
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from('donations')
       .select('*')
       .order('created_at', { ascending: false });
@@ -206,7 +206,7 @@ export async function getDonationsFromDb(): Promise<Donation[]> {
 
 export async function createDonationInDb(donation: Donation) {
   try {
-    const { error } = await supabaseAdmin.from('donations').insert({
+    const { error } = await getSupabaseAdmin().from('donations').insert({
       id: donation.id,
       invoice_code: donation.invoiceCode,
       campaign_id: donation.campaignId,
@@ -243,7 +243,7 @@ export async function updateDonationStatusInDb(
   paidAt?: string
 ) {
   try {
-    const { data: existing, error: fetchError } = await supabaseAdmin
+    const { data: existing, error: fetchError } = await getSupabaseAdmin()
       .from('donations')
       .select('*')
       .eq('id', donationId)
@@ -259,7 +259,7 @@ export async function updateDonationStatusInDb(
       paid_at: paidAt ? paidAt : newStatus === 'success' ? new Date().toISOString() : null,
     };
 
-    const { error: updateError } = await supabaseAdmin
+    const { error: updateError } = await getSupabaseAdmin()
       .from('donations')
       .update(updatePayload)
       .eq('id', donationId);
@@ -270,7 +270,7 @@ export async function updateDonationStatusInDb(
 
     if (prevStatus !== 'success' && newStatus === 'success') {
       const donationAmount = Number(existing.amount);
-      const { data: camp, error: campError } = await supabaseAdmin
+      const { data: camp, error: campError } = await getSupabaseAdmin()
         .from('campaigns')
         .select('*')
         .eq('id', existing.campaign_id)
@@ -284,7 +284,7 @@ export async function updateDonationStatusInDb(
       const newDonorCount = camp.donor_count + 1;
       const newStatus = newCollected >= Number(camp.target_amount) ? 'completed' : camp.status;
 
-      const { error: campUpdateError } = await supabaseAdmin
+      const { error: campUpdateError } = await getSupabaseAdmin()
         .from('campaigns')
         .update({
           collected_amount: newCollected.toString(),
@@ -309,7 +309,7 @@ export async function updateDonationStatusInDb(
 // ----------------------------------------------------
 export async function getDisbursementsFromDb(): Promise<Disbursement[]> {
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from('disbursements')
       .select('*')
       .order('created_at', { ascending: false });
@@ -343,7 +343,7 @@ export async function getDisbursementsFromDb(): Promise<Disbursement[]> {
 
 export async function createDisbursementInDb(disb: Disbursement) {
   try {
-    const { error } = await supabaseAdmin.from('disbursements').insert({
+    const { error } = await getSupabaseAdmin().from('disbursements').insert({
       id: disb.id,
       receipt_number: disb.receiptNumber,
       campaign_id: disb.campaignId,
@@ -372,7 +372,7 @@ export async function createDisbursementInDb(disb: Disbursement) {
 
 export async function deleteDisbursementInDb(id: string) {
   try {
-    const { error } = await supabaseAdmin.from('disbursements').delete().eq('id', id);
+    const { error } = await getSupabaseAdmin().from('disbursements').delete().eq('id', id);
     if (error) {
       throw new Error(error.message);
     }
@@ -387,7 +387,7 @@ export async function deleteDisbursementInDb(id: string) {
 // ----------------------------------------------------
 export async function getPrayersFromDb(): Promise<DonorPrayer[]> {
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from('prayers')
       .select('*')
       .order('created_at', { ascending: false });
@@ -413,7 +413,7 @@ export async function getPrayersFromDb(): Promise<DonorPrayer[]> {
 
 export async function createPrayerInDb(prayer: DonorPrayer) {
   try {
-    const { error } = await supabaseAdmin.from('prayers').insert({
+    const { error } = await getSupabaseAdmin().from('prayers').insert({
       id: prayer.id,
       donation_id: prayer.donationId,
       donor_name: prayer.donorName,
@@ -435,7 +435,7 @@ export async function createPrayerInDb(prayer: DonorPrayer) {
 
 export async function toggleLikePrayerInDb(prayerId: string, newCount: number) {
   try {
-    const { error } = await supabaseAdmin
+    const { error } = await getSupabaseAdmin()
       .from('prayers')
       .update({ likes_count: newCount })
       .eq('id', prayerId);
@@ -454,7 +454,7 @@ export async function toggleLikePrayerInDb(prayerId: string, newCount: number) {
 // ----------------------------------------------------
 export async function getSettingsFromDb(): Promise<AppSettings> {
   try {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await getSupabaseAdmin()
       .from('app_settings')
       .select('value')
       .eq('key', 'global_settings')
@@ -472,7 +472,7 @@ export async function getSettingsFromDb(): Promise<AppSettings> {
 
 export async function saveSettingsInDb(settings: AppSettings) {
   try {
-    const { error } = await supabaseAdmin
+    const { error } = await getSupabaseAdmin()
       .from('app_settings')
       .upsert({
         key: 'global_settings',
@@ -494,7 +494,7 @@ export async function saveSettingsInDb(settings: AppSettings) {
 // ----------------------------------------------------
 export async function seedDatabaseIfEmpty() {
   try {
-    const { count, error } = await supabaseAdmin
+    const { count, error } = await getSupabaseAdmin()
       .from('campaigns')
       .select('*', { count: 'exact', head: true });
 

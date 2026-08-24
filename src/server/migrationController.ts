@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { supabaseAdmin } from '../lib/supabase.ts';
+import { getSupabaseAdmin } from '../lib/supabase.ts';
 import {
   getCampaignsFromDb,
   getDonationsFromDb,
@@ -121,7 +121,7 @@ function getCommandType(statement: string): string {
 
 export async function getDbStatusHandler(_req: Request, res: Response) {
   try {
-    const { data: tablesData, error: tablesError } = await supabaseAdmin
+    const { data: tablesData, error: tablesError } = await getSupabaseAdmin()
       .from('information_schema.tables')
       .select('table_name')
       .eq('table_schema', 'public')
@@ -135,11 +135,11 @@ export async function getDbStatusHandler(_req: Request, res: Response) {
     const tables = [];
     for (const row of tablesData || []) {
       const tableName = row.table_name;
-      const { count, error: countError } = await supabaseAdmin
+      const { count, error: countError } = await getSupabaseAdmin()
         .from(tableName)
         .select('*', { count: 'exact', head: true });
 
-      const { data: columnsData, error: columnsError } = await supabaseAdmin
+      const { data: columnsData, error: columnsError } = await getSupabaseAdmin()
         .from('information_schema.columns')
         .select('column_name, data_type, is_nullable')
         .eq('table_schema', 'public')
@@ -203,7 +203,7 @@ export async function executeSqlMigrationHandler(req: Request, res: Response) {
     }
 
     try {
-      const { data, error } = await supabaseAdmin.rpc('exec_sql', { sql: stmt });
+      const { data, error } = await getSupabaseAdmin().rpc('exec_sql', { sql: stmt });
       const duration = Math.round(performance.now() - startTime);
       totalDurationMs += duration;
 
