@@ -202,21 +202,44 @@ export const storageService = {
     return { ...DEFAULT_SETTINGS };
   },
 
-  async saveSettings(settings: AppSettings): Promise<void> {
+  async saveSettings(settings: AppSettings): Promise<{ success: boolean; message: string }> {
     try {
       const sanitized = sanitizeSettings(settings);
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(sanitized));
       
-      await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sanitized),
-      });
+      let supabaseOk = false;
+      let gasOk = false;
+      const errors: string[] = [];
 
-      await this.syncSettingsToGas(sanitized);
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sanitized),
+        });
+        if (res.ok) {
+          supabaseOk = true;
+        } else {
+          errors.push('Supabase: HTTP ' + res.status);
+        }
+      } catch (e: any) {
+        errors.push('Supabase: ' + (e.message || 'koneksi gagal'));
+      }
+
+      try {
+        await this.syncSettingsToGas(sanitized);
+        gasOk = true;
+      } catch (e: any) {
+        errors.push('GAS: ' + (e.message || 'sinkronisasi gagal'));
+      }
+
+      if (supabaseOk || gasOk) {
+        return { success: true, message: 'Pengaturan berhasil disimpan.' + (errors.length > 0 ? ' (Catatan: ' + errors.join('; ') + ')' : '') };
+      }
+      return { success: false, message: 'Gagal menyimpan ke semua backend: ' + errors.join('; ') };
     } catch (e) {
       console.error('Failed to save settings:', e);
-      throw e;
+      return { success: false, message: 'Gagal menyimpan pengaturan lokal.' };
     }
   },
 

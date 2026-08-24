@@ -447,12 +447,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // Save Settings
   const handleSaveSettings = async () => {
     try {
-      await storageService.saveSettings(formDataSettings);
-      syncFaviconAndPwaManifest(formDataSettings);
-      setSettingsSavedToast(true);
-      setTimeout(() => setSettingsSavedToast(false), 3000);
-      await storageService.fetchLiveFullData();
-      onRefreshData();
+      const result = await storageService.saveSettings(formDataSettings);
+      if (result.success) {
+        syncFaviconAndPwaManifest(formDataSettings);
+        setSettingsSavedToast(true);
+        setTimeout(() => setSettingsSavedToast(false), 3000);
+        storageService.fetchLiveFullData().then(() => onRefreshData()).catch(() => onRefreshData());
+      } else {
+        alert(result.message || 'Gagal menyimpan pengaturan.');
+      }
     } catch (err) {
       console.error('Gagal menyimpan pengaturan:', err);
       alert('Gagal menyimpan pengaturan. Periksa koneksi dan coba lagi.');
