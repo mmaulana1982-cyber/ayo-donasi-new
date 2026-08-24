@@ -376,6 +376,9 @@ function getSettingsData() {
  * Menyimpan data Settings ke Sheet
  */
 function saveSettingsData(settingsObj) {
+  if (!settingsObj || typeof settingsObj !== 'object') {
+    return;
+  }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(SHEETS.SETTINGS);
   if (!sheet) {
