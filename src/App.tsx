@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { AppSettings, Campaign, Disbursement, Donation, DonorPrayer, Testimonial } from './types';
 import { storageService } from './services/storageService';
 import { Navbar } from './components/Navbar';
@@ -317,6 +318,9 @@ export default function App() {
         settings={settings}
         activePage={activePage}
       />
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
 
     </div>
   );
