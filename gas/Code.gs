@@ -123,6 +123,7 @@ function doPost(e) {
         donation.uniqueCode,
         donation.totalAmount,
         donation.paymentMethod,
+        donation.paymentChannelId || '',
         donation.paymentChannelName,
         donation.paymentStatus,
         donation.doa || '',
@@ -212,11 +213,30 @@ function doPost(e) {
 }
 
 /**
+ * Handle HTTP OPTIONS Request (CORS Preflight)
+ */
+function doOptions(e) {
+  return ContentService.createTextOutput('')
+    .setMimeType(ContentService.MimeType.JSON)
+    .setHeaders({
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Max-Age': '86400'
+    });
+}
+
+/**
  * Utilitas Response JSON dengan Header CORS Terbuka
  */
 function jsonResponse(data) {
   return ContentService.createTextOutput(JSON.stringify(data))
-    .setMimeType(ContentService.MimeType.JSON);
+    .setMimeType(ContentService.MimeType.JSON)
+    .setHeaders({
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    });
 }
 
 /**
@@ -250,12 +270,12 @@ function ensureDatabaseStructure() {
   sheet = ss.getSheetByName(SHEETS.DONATIONS);
   if (!sheet) {
     sheet = ss.insertSheet(SHEETS.DONATIONS);
-    sheet.appendRow([
-      'ID', 'InvoiceCode', 'CampaignID', 'CampaignTitle', 'DonorName', 
-      'DonorEmail', 'DonorPhone', 'IsAnonymous', 'Amount', 'UniqueCode', 
-      'TotalAmount', 'PaymentMethod', 'PaymentChannel', 'PaymentStatus', 
-      'Doa', 'CreatedAt', 'PaidAt', 'PaymentDetailsJson'
-    ]);
+      sheet.appendRow([
+        'ID', 'InvoiceCode', 'CampaignID', 'CampaignTitle', 'DonorName', 
+        'DonorEmail', 'DonorPhone', 'IsAnonymous', 'Amount', 'UniqueCode', 
+        'TotalAmount', 'PaymentMethod', 'PaymentChannelID', 'PaymentChannelName', 'PaymentStatus', 
+        'Doa', 'CreatedAt', 'PaidAt', 'PaymentDetailsJson'
+      ]);
     sheet.getRange(1, 1, 1, 18).setFontWeight('bold').setBackground('#0f766e').setFontColor('#ffffff');
   }
 
@@ -379,12 +399,16 @@ function updateDonationStatus(donationId, newStatus, paidAt) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(SHEETS.DONATIONS);
   const rows = sheet.getDataRange().getValues();
+  const headers = rows[0];
+
+  const statusCol = headers.indexOf('PaymentStatus') + 1;
+  const paidAtCol = headers.indexOf('PaidAt') + 1;
 
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0]) === String(donationId)) {
-      sheet.getRange(i + 1, 14).setValue(newStatus); // Kolom PaymentStatus
+      sheet.getRange(i + 1, statusCol).setValue(newStatus);
       if (paidAt) {
-        sheet.getRange(i + 1, 17).setValue(paidAt); // Kolom PaidAt
+        sheet.getRange(i + 1, paidAtCol).setValue(paidAt);
       }
       break;
     }
@@ -455,6 +479,7 @@ function mapDonationToRow(d) {
     d.uniqueCode,
     d.totalAmount,
     d.paymentMethod,
+    d.paymentChannelId || '',
     d.paymentChannelName,
     d.paymentStatus,
     d.doa || '',
