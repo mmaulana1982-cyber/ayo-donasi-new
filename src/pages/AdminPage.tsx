@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Settings as SettingsIcon, 
   Layers, 
@@ -461,6 +461,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       alert('Gagal menyimpan pengaturan. Periksa koneksi dan coba lagi.');
     }
   };
+
+  // Auto-save settings when formDataSettings changes (debounced)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      handleSaveSettings();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [formDataSettings]);
 
   // Save Campaign
   const handleSaveCampaign = (e: React.FormEvent) => {
