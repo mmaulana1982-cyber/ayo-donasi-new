@@ -127,6 +127,35 @@ export const storageService = {
     disbursements?: Disbursement[];
     prayers?: DonorPrayer[];
   }> {
+    const settings = this.getSettings();
+
+    if (settings.gasWebhookUrl && settings.isGasSyncEnabled) {
+      try {
+        const gasResult = await this.fetchLiveFromGas();
+        if (gasResult.success && gasResult.data) {
+          const gasData = gasResult.data.data || gasResult.data;
+          if (gasData.settings) {
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(gasData.settings));
+          }
+          if (Array.isArray(gasData.campaigns) && gasData.campaigns.length > 0) {
+            localStorage.setItem(STORAGE_KEYS.CAMPAIGNS, JSON.stringify(gasData.campaigns));
+          }
+          if (Array.isArray(gasData.donations)) {
+            localStorage.setItem(STORAGE_KEYS.DONATIONS, JSON.stringify(gasData.donations));
+          }
+          if (Array.isArray(gasData.disbursements)) {
+            localStorage.setItem(STORAGE_KEYS.DISBURSEMENTS, JSON.stringify(gasData.disbursements));
+          }
+          if (Array.isArray(gasData.prayers)) {
+            localStorage.setItem(STORAGE_KEYS.PRAYERS, JSON.stringify(gasData.prayers));
+          }
+          return gasData;
+        }
+      } catch (err) {
+        console.warn('GAS fetch failed, falling back to Supabase:', err);
+      }
+    }
+
     try {
       const res = await fetch('/api/sync/full');
       if (res.ok) {
@@ -183,9 +212,32 @@ export const storageService = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(sanitized),
       });
+
+      await this.syncSettingsToGas(sanitized);
     } catch (e) {
       console.error('Failed to save settings:', e);
       throw e;
+    }
+  },
+
+  async syncSettingsToGas(settings: AppSettings): Promise<void> {
+    const currentSettings = this.getSettings();
+    if (!currentSettings.gasWebhookUrl || !currentSettings.isGasSyncEnabled) {
+      return;
+    }
+    try {
+      await fetch(currentSettings.gasWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'saveSettings',
+          data: settings,
+          timestamp: new Date().toISOString()
+        }),
+        mode: 'no-cors',
+      });
+    } catch (e) {
+      console.warn('Background GAS settings sync failed:', e);
     }
   },
 
@@ -231,22 +283,24 @@ export const storageService = {
     }
     this.saveCampaigns(updated);
 
-    // Persist to PostgreSQL
     fetch('/api/campaigns', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(campaign),
     }).catch((e) => console.warn('Background campaign upsert to DB failed:', e));
+
+    this.syncToGasIfEnabled('saveCampaign', campaign);
   },
 
   deleteCampaign(id: string): void {
     const campaigns = this.getCampaigns().filter(c => c.id !== id);
     this.saveCampaigns(campaigns);
 
-    // Delete in PostgreSQL
     fetch(`/api/campaigns/${id}`, {
       method: 'DELETE',
     }).catch((e) => console.warn('Background campaign delete in DB failed:', e));
+
+    this.syncToGasIfEnabled('deleteCampaign', { id });
   },
 
   // Donations
@@ -303,6 +357,8 @@ export const storageService = {
       body: JSON.stringify(donation),
     }).catch((e) => console.warn('Background donation create in DB failed:', e));
 
+    this.syncToGasIfEnabled('createDonation', donation);
+
     return donation;
   },
 
@@ -327,6 +383,8 @@ export const storageService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status, paidAt: donation.paidAt }),
     }).catch((e) => console.warn('Background donation status update in DB failed:', e));
+
+    this.syncToGasIfEnabled('updateDonationStatus', { donationId, status, paidAt: donation.paidAt });
   },
 
   applyDonationToCampaign(campaignId: string, amount: number): void {
@@ -365,22 +423,24 @@ export const storageService = {
     const disbursements = this.getDisbursements();
     this.saveDisbursements([disbursement, ...disbursements]);
 
-    // Persist to PostgreSQL
     fetch('/api/disbursements', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(disbursement),
     }).catch((e) => console.warn('Background disbursement create in DB failed:', e));
+
+    this.syncToGasIfEnabled('createDisbursement', disbursement);
   },
 
   deleteDisbursement(id: string): void {
     const disbursements = this.getDisbursements().filter(d => d.id !== id);
     this.saveDisbursements(disbursements);
 
-    // Delete in PostgreSQL
     fetch(`/api/disbursements/${id}`, {
       method: 'DELETE',
     }).catch((e) => console.warn('Background disbursement delete in DB failed:', e));
+
+    this.syncToGasIfEnabled('deleteDisbursement', { id });
   },
 
   // Prayers
@@ -409,12 +469,13 @@ export const storageService = {
     const prayers = this.getPrayers();
     this.savePrayers([prayer, ...prayers]);
 
-    // Persist to PostgreSQL
     fetch('/api/prayers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(prayer),
     }).catch((e) => console.warn('Background prayer create in DB failed:', e));
+
+    this.syncToGasIfEnabled('createPrayer', prayer);
   },
 
   toggleLikePrayer(prayerId: string): void {
@@ -425,12 +486,13 @@ export const storageService = {
       prayer.likesCount = prayer.isLiked ? prayer.likesCount + 1 : Math.max(0, prayer.likesCount - 1);
       this.savePrayers([...prayers]);
 
-      // Persist to PostgreSQL
       fetch(`/api/prayers/${prayerId}/like`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ likesCount: prayer.likesCount }),
       }).catch((e) => console.warn('Background prayer like update in DB failed:', e));
+
+      this.syncToGasIfEnabled('updatePrayerLike', { prayerId, likesCount: prayer.likesCount });
     }
   },
 
@@ -522,6 +584,19 @@ export const storageService = {
     } catch (e) {
       return false;
     }
+  },
+
+  syncToGasIfEnabled(action: string, data: any): void {
+    const settings = this.getSettings();
+    if (!settings.gasWebhookUrl || !settings.isGasSyncEnabled) {
+      return;
+    }
+    fetch(settings.gasWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, data, timestamp: new Date().toISOString() }),
+      mode: 'no-cors',
+    }).catch((e) => console.warn(`Background GAS sync failed for ${action}:`, e));
   },
 
   // Reset database with default values

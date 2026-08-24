@@ -79,11 +79,13 @@ export default function App() {
     setTestimonials(storageService.getTestimonials());
   };
 
-  // Live Synchronization with PostgreSQL Database
+  // Live Synchronization with Database
   useEffect(() => {
     let isSubscribed = true;
+    let timeoutId: ReturnType<typeof setTimeout>;
 
     const syncDatabaseData = async () => {
+      if (!isSubscribed) return;
       try {
         const live = await storageService.fetchLiveFullData();
         if (isSubscribed && live) {
@@ -96,13 +98,17 @@ export default function App() {
         }
       } catch (e) {
         console.warn('[DbSync] Background database fetch notice:', e);
+      } finally {
+        if (isSubscribed) {
+          const settings = storageService.getSettings();
+          const interval = (settings.gasWebhookUrl && settings.isGasSyncEnabled) ? 5000 : 30000;
+          timeoutId = setTimeout(syncDatabaseData, interval);
+        }
       }
     };
 
-    // Initial fetch on mount
     syncDatabaseData();
 
-    // Tab visibility & focus sync
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         syncDatabaseData();
@@ -113,6 +119,7 @@ export default function App() {
 
     return () => {
       isSubscribed = false;
+      clearTimeout(timeoutId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', handleVisibilityChange);
     };

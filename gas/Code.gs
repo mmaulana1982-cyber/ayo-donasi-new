@@ -187,13 +187,70 @@ function doPost(e) {
       return jsonResponse({ status: 'success', message: 'Program donasi berhasil disimpan' });
     }
 
+    if (action === 'deleteCampaign') {
+      const { id } = payload.data;
+      deleteCampaign(id);
+      return jsonResponse({ status: 'success', message: 'Program donasi berhasil dihapus' });
+    }
+
     // 5. Simpan Pengaturan Website & Branding
     if (action === 'saveSettings') {
       saveSettingsData(payload.data);
       return jsonResponse({ status: 'success', message: 'Pengaturan website berhasil disimpan' });
     }
 
-    // 6. Sinkronisasi Data Penuh (Full Backup/Restore)
+    // 6. Penyaluran Dana
+    if (action === 'createDisbursement') {
+      const disb = payload.data;
+      insertRow(SHEETS.DISBURSEMENTS, [
+        disb.id,
+        disb.receiptNumber,
+        disb.campaignId,
+        disb.campaignTitle,
+        disb.category,
+        disb.title,
+        disb.amount,
+        disb.date,
+        disb.recipient,
+        disb.location,
+        disb.description,
+        JSON.stringify(disb.proofImages || []),
+        disb.status,
+        disb.verifiedBy,
+        disb.auditNotes || ''
+      ]);
+      return jsonResponse({ status: 'success', message: 'Penyaluran dana berhasil dicatat' });
+    }
+
+    if (action === 'deleteDisbursement') {
+      const { id } = payload.data;
+      deleteDisbursement(id);
+      return jsonResponse({ status: 'success', message: 'Penyaluran dana berhasil dihapus' });
+    }
+
+    // 7. Doa Donatur
+    if (action === 'createPrayer') {
+      const prayer = payload.data;
+      insertRow(SHEETS.PRAYERS, [
+        prayer.id,
+        prayer.donationId,
+        prayer.donorName,
+        prayer.campaignTitle,
+        prayer.amount,
+        prayer.doa,
+        prayer.createdAt,
+        prayer.likesCount || 0
+      ]);
+      return jsonResponse({ status: 'success', message: 'Doa berhasil disimpan' });
+    }
+
+    if (action === 'updatePrayerLike') {
+      const { prayerId, likesCount } = payload.data;
+      updatePrayerLike(prayerId, likesCount);
+      return jsonResponse({ status: 'success', message: 'Like doa berhasil diperbarui' });
+    }
+
+    // 8. Sinkronisasi Data Penuh (Full Backup/Restore)
     if (action === 'syncFullData') {
       const { campaigns, donations, disbursements, settings, prayers } = payload.data;
       if (settings) saveSettingsData(settings);
@@ -509,6 +566,42 @@ function mapPrayerToRow(p) {
     p.createdAt,
     p.likesCount || 0
   ];
+}
+
+function deleteCampaign(id) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.CAMPAIGNS);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(id)) {
+      sheet.deleteRow(i + 1);
+      break;
+    }
+  }
+}
+
+function deleteDisbursement(id) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.DISBURSEMENTS);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(id)) {
+      sheet.deleteRow(i + 1);
+      break;
+    }
+  }
+}
+
+function updatePrayerLike(prayerId, likesCount) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEETS.PRAYERS);
+  const rows = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(prayerId)) {
+      sheet.getRange(i + 1, 8).setValue(likesCount);
+      break;
+    }
+  }
 }
 
 function syncTable(sheetName, items, mapperFn) {
