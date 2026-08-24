@@ -173,19 +173,19 @@ export const storageService = {
     return { ...DEFAULT_SETTINGS };
   },
 
-  saveSettings(settings: AppSettings): void {
+  async saveSettings(settings: AppSettings): Promise<void> {
     try {
       const sanitized = sanitizeSettings(settings);
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(sanitized));
       
-      // Asynchronously persist to PostgreSQL
-      fetch('/api/settings', {
+      await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(sanitized),
-      }).catch((e) => console.warn('Background settings save to DB failed:', e));
+      });
     } catch (e) {
       console.error('Failed to save settings:', e);
+      throw e;
     }
   },
 
